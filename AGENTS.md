@@ -1,0 +1,3 @@
+# Agent instructions
+
+Follow [central standards](https://github.com/drakeg/madmallard-repository-standards), with project safety constraints taking precedence. Read README, SPRINTS, BACKLOG, CONTRIBUTING and RELEASES before edits. Build, deploy, test, fix and continue through ready tasks. Use PRs, preserve data, maintain accurate dynamic badges and update sprint/release records. Never use production credentials or backups without written scope authorization. The current HTTP app is a synthetic fixture only; secure account bootstrap and role enforcement are required before any customer-facing GUI.

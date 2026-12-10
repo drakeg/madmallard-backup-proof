@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -27,7 +28,6 @@ def sha256(path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base-url", default="http://127.0.0.1:18080")
     parser.add_argument("--max-bytes", type=int, default=10 * 1024**3)
     args = parser.parse_args()
     REPORTS.mkdir(exist_ok=True)
@@ -49,7 +49,8 @@ def main():
             raise ValueError("Snapshot exceeds approved size cap")
         results["snapshot_bytes"] = snapshot.stat().st_size
         results["snapshot_sha256"] = sha256(snapshot)
-        results["backup_age_seconds"] = 0
+        results["backup_age_seconds"] = max(0, time.time() - snapshot.stat().st_mtime)
+        started = time.monotonic()
         restored = tmp / "restored.db"
         shutil.copy2(snapshot, restored)
         results["restored_sha256"] = sha256(restored)
@@ -64,23 +65,31 @@ def main():
             {"name": "record_count", "passed": count == 1},
         ]
         # Launch restored app only, with isolated DB and loopback binding.
-        env = dict(os.environ, APP_DB=str(restored))
-        proc = subprocess.Popen(["python3", "app/server.py"], cwd=ROOT, env=dict(env, PYTHONUNBUFFERED="1"),
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        env = dict(os.environ, APP_DB=str(restored), APP_BIND="127.0.0.1", APP_PORT="0", APP_RESTORE_ONLY="1")
+        proc = subprocess.Popen([sys.executable, "app/server.py"], cwd=ROOT, env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         try:
-            # Server uses 8080 inside this synthetic demo; no production address.
-            for attempt in range(30):
+            import select
+            if not select.select([proc.stdout], [], [], 5)[0]:
+                raise RuntimeError("Restored application startup timed out")
+            port = int(proc.stdout.readline().strip())
+            for name, path, expected in [
+                ("application_starts", "/health?drill=1", {"status": "ok"}),
+                ("application_count", "/api/count", {"count": 1}),
+                ("application_record", "/api/record/1", {"label": "synthetic-customer-record"}),
+            ]:
                 try:
-                    with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=1) as resp:
-                        results["checks"].append({"name": "application_starts", "passed": json.load(resp)["status"] == "ok"})
-                    break
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=2) as resp:
+                        passed = json.load(resp) == expected and proc.poll() is None
                 except Exception:
-                    time.sleep(.2)
-            else:
-                results["checks"].append({"name": "application_starts", "passed": False})
+                    passed = False
+                results["checks"].append({"name": name, "passed": passed})
+        except (ValueError, RuntimeError):
+            results["checks"].append({"name": "application_starts", "passed": False})
         finally:
             proc.terminate()
             proc.wait(timeout=5)
+            proc.stdout.close()
     results["recovery_elapsed_seconds"] = round(time.monotonic() - started, 2)
     results["passed"] = all(x["passed"] for x in results["checks"])
     (REPORTS / "latest.json").write_text(json.dumps(results, indent=2) + "\n")
