@@ -35,5 +35,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 if __name__ == "__main__":
-    initialize()
-    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    if os.environ.get("APP_RESTORE_ONLY") != "1":
+        initialize()
+    server = ThreadingHTTPServer((os.environ.get("APP_BIND", "0.0.0.0"), int(os.environ.get("APP_PORT", "8080"))), Handler)
+    print(server.server_port, flush=True)
+    server.serve_forever()
