@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DB = os.environ.get("APP_DB", "/data/app.db")
@@ -16,11 +17,12 @@ class Handler(BaseHTTPRequestHandler):
         with sqlite3.connect(DB) as db:
             count = db.execute("SELECT COUNT(*) FROM checks").fetchone()[0]
             record = db.execute("SELECT label FROM checks WHERE id=1").fetchone()
-        if self.path == "/health":
+        path = urlsplit(self.path).path
+        if path == "/health":
             result = {"status": "ok"}
-        elif self.path == "/api/count":
+        elif path == "/api/count":
             result = {"count": count}
-        elif self.path == "/api/record/1" and record:
+        elif path == "/api/record/1" and record:
             result = {"label": record[0]}
         else:
             self.send_error(404)
