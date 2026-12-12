@@ -31,7 +31,8 @@ class RecoveryTests(unittest.TestCase):
                         self.assertEqual(json.load(response), {"count": 0})
                     with self.assertRaises(urllib.error.HTTPError) as error:
                         urllib.request.urlopen(base + "/api/record/1", timeout=2)
-                    self.assertEqual(error.exception.code, 404)
+                    with error.exception as response:
+                        self.assertEqual(response.code, 404)
                 finally:
                     proc.terminate()
                     proc.wait(timeout=5)
