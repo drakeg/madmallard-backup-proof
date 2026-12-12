@@ -7,3 +7,5 @@
 
 ## Sprint 1 — Restic
 Restore one approved snapshot into isolated storage, enforce size cap, validate and report failures.
+
+Regression coverage: missing restored record and snapshot size rejection; CI Docker smoke test added.
