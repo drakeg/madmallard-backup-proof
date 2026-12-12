@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 WORKDIR /workspace
 COPY app/ ./app/
 RUN mkdir -p /data && useradd -r -u 10001 runner && chown runner:runner /data
