@@ -12,3 +12,8 @@ jobs:
           python-version: '3.15'
       - run: python3 -m py_compile app/server.py scripts/drill.py
       - run: python3 scripts/drill.py
+      - run: python3 -m unittest -v test_recovery
+      - run: docker compose up -d --build --wait
+      - run: curl -fsS http://localhost:18080/health
+      - if: always()
+        run: docker compose down
